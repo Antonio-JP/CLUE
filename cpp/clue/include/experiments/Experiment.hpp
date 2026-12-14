@@ -10,7 +10,8 @@ enum ExperimentType {
     CLUE,       // Experiment will reduce with CLUE and then iterate
     DDSIM,      // Experiment will reduce with DD and then iterate
     DIRECT,     // Experiment will reduce with DIRECT and then iterate
-    DDSIM_ALONE // Experiment will run the iteration on DD without reduction
+    DDSIM_ALONE, // Experiment will run the iteration on DD without reduction
+    LIMDD       // Experiment will reduce with LIMDD (QolDDer) and then iterate
 };
 
 ExperimentType ExperimentType_fromString(string);
@@ -65,12 +66,17 @@ class Experiment {
         double it_time = -1.0;  // Execution time of the iteration.
         double tot_time = -1.0;  // Execution time of the iteration.
         double mem_used = -1.0; // Memory usage of the execution
+        dd::CMat reduced;       // The reduced matrix U_P of the lumping (empty if there was no reduction)
+        long basis_nodes = -1;  // Total number of nodes of the basis vectors of the lumping (only DDSIM and LIMDD)
+        long max_basis_nodes = -1; // Largest number of nodes of a basis vector of the lumping (only DDSIM and LIMDD)
  
         // Protected methods
         /* Method to get the observable for use with CLUE */
         virtual CCSparseVector clue_observable();
         /* Method to get the observable for use with DD */
         virtual dd::vEdge dd_observable(); // TODO Currently not working
+        /* Method to get the observable for use with LIMDD: the same state as dd_observable, on `diagram` */
+        virtual LIMDDEdge* limdd_observable(Diagram* diagram);
 
     private:
         /* Method that runs the CLUE reduction (only used when this->type == CLUE) */
@@ -81,6 +87,8 @@ class Experiment {
         void run_direct();
         /* Method that runs the CLUE reduction (only used when this->type == DDSIM_ALONE) */
         void run_ddsim_alone();
+        /* Method that runs the LIMDD reduction (only used when this->type == LIMDD) */
+        void run_limdd();
 
     public:
         /** CONSTRUCTORS **/
@@ -110,6 +118,12 @@ class Experiment {
         double reduction_time() { return this->red_time; }
         /* Method to get the total execution time */
         double iteration_time() { return this->it_time; }
+        /* Method to get the reduced matrix U_P of the lumping (empty if there was no reduction) */
+        const dd::CMat& reduced_matrix() { return this->reduced; }
+        /* Method to get the total number of nodes of the basis of the lumping (-1 if not computed) */
+        long basis_node_count() { return this->basis_nodes; }
+        /* Method to get the largest number of nodes of a basis vector of the lumping (-1 if not computed) */
+        long max_basis_node_count() { return this->max_basis_nodes; }
 };
 
 #endif

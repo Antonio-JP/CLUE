@@ -26,6 +26,7 @@ class QuantumSearch : public Experiment{
         /* Overriden methods from Experiment */
         CCSparseVector clue_observable();
         dd::vEdge dd_observable();
+        LIMDDEdge* limdd_observable(Diagram*);
         /* Virtual methods from Experiment */
         luint size() {return this->qbits; }
         luint correct_size() { return 2UL; }

@@ -126,6 +126,13 @@ dd::vEdge QuantumSearch::dd_observable() {
 
     return this->package->makeBasisState(this->size(), states);
 }
+/* The initial state of dd_observable on a LIMDD: |+> on the non-ancillary qubits and |-> = H|1> on the ancillary qubit */
+LIMDDEdge* QuantumSearch::limdd_observable(Diagram* diagram) {
+    LIMDDEdge* obs = diagram_create_all_zero_state_edge(diagram, this->size());
+    edge_apply_x(obs, this->size()-1);
+    for (luint q = 0; q < this->size(); q++) { edge_apply_h(diagram, obs, q); }
+    return obs;
+}
 /* Virtual methods from Experiment */
 array<dd::CMat, 2U> QuantumSearch::direct() {
     return {}; // TODO: This is incomplete

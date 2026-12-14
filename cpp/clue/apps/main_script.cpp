@@ -66,9 +66,10 @@ int main_script(string name, ExperimentType type, luint m, luint M, luint repeat
     for (luint size = m; size <= M; size++) { // We repeat for each size
         for (string obs : generate_observables(observable, size)) {
             for (luint execution = 1; execution <= repeats; execution++) { // We repeat "repeats" times
+                dd::Package<>* package = new dd::Package<>(size);
+                Experiment * experiment = nullptr;
                 try {
-                    dd::Package<>* package = new dd::Package<>(size);
-                    Experiment * experiment = generate_example(name, size, type, obs, package);
+                    experiment = generate_example(name, size, type, obs, package);
                     cout << "Generated example\n\t" << experiment->to_string() << endl;
                     experiment->run();
                         
@@ -76,11 +77,11 @@ int main_script(string name, ExperimentType type, luint m, luint M, luint repeat
 
                     total_time += experiment->total_time();
                     out << experiment->to_csv() << endl;
-                    delete experiment;
-                    delete package;
-                } catch (qc::QFRException &e) {
+                } catch (logic_error &e) { // Includes qc::QFRException and the gates LIMDDSubspace cannot apply
                     cout << "### -- Error in execution " << execution << "/" << repeats << "(size=" << size << "): " << e.what() << endl;
                 }
+                delete experiment;
+                delete package;
             }
         }
     }

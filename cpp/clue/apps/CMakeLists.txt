@@ -10,3 +10,6 @@ endmacro()
 ADD_APP_EXECUTABLE(main)
 ADD_APP_EXECUTABLE(main_QASM ${PROJECT_NAME}-experiments)
 ADD_APP_EXECUTABLE(main_script ${PROJECT_NAME}-experiments)
+
+# Compares the DDSIM (QMDD) and LIMDD reductions on the same instances
+ADD_APP_EXECUTABLE(compare_backends ${PROJECT_NAME}-experiments)
