@@ -290,31 +290,40 @@ class DDSubspace : public Subspace<dd::vEdge, qc::QuantumComputation, dd::Comple
  *
  * QolDDer edges are allocated with malloc, so they are always released with edge_free
  * (never with delete).
+ *
+ * Garbage collection: every vector this subspace creates (its basis and all intermediate
+ * results) is tracked until free_vector releases it, and garbage collection protects
+ * exactly those vectors. An edge created outside (e.g. the observable given to
+ * absorb_new_vector) is copied before use, but its nodes are not protected afterwards:
+ * do not use it with the same diagram after a call that may have collected garbage.
 */
 class LIMDDSubspace : public Subspace<LIMDDEdge, qc::QuantumComputation, dd::ComplexValue> {
     protected:
         luint nQbits;
         Diagram* diagram;
+        unordered_set<LIMDDEdge*> live_vectors; // Vectors created by this subspace and not freed yet (roots for garbage collection)
+        double gc_load_factor; // Node-table load factor above which garbage is collected
 
         double norm(LIMDDEdge*); // Compute the norm of a vector from its pointer
         dd::ComplexValue coeff(double c) { return dd::ComplexValue(c); } // Convert a real number into a coefficient
         LIMDDEdge* apply(LIMDDEdge*, qc::QuantumComputation&); // Compute the application of M to V (i.e., M*V)
         LIMDDEdge* scale(LIMDDEdge*, dd::ComplexValue); // Scales a vector using a complex number
         LIMDDEdge* add(LIMDDEdge*, LIMDDEdge*); // Compute the addition of two vectors
-        dd::ComplexValue inner_product(LIMDDEdge*, LIMDDEdge*); // Compute the inner product of two vectors
+        dd::ComplexValue inner_product(LIMDDEdge*, LIMDDEdge*); // Compute the inner product <u|v> (conjugate-linear in u)
         LIMDDEdge* conjugate(LIMDDEdge*); // Conjugate a vector
-        void free_vector(LIMDDEdge* vector) { edge_free(vector); } // Free a vector
+        void free_vector(LIMDDEdge*); // Free a vector (and stop protecting it from garbage collection)
         string print_vector(LIMDDEdge*); // Prints the full vector (exponential size: only for debugging)
 
+        LIMDDEdge* track(LIMDDEdge*); // Registers a newly created vector as alive and returns it
+        void collect_garbage_if_needed(); // Collects garbage when the node table is too full
+
     public:
-        LIMDDSubspace(luint qbits, double error, Diagram* dgm) :
-            Subspace<LIMDDEdge, qc::QuantumComputation, dd::ComplexValue>(static_cast<luint>(pow(2, qbits)), error) {
-                this->nQbits = qbits;
-                this->diagram = dgm; // Computation on this subspace work with a particular diagram
-        }
+        LIMDDSubspace(luint qbits, double error, Diagram* dgm);
         LIMDDSubspace(luint qbits, Diagram* dgm) : LIMDDSubspace(qbits, 1e-6, dgm) { }
         // The base destructor would `delete` the basis: we free it with edge_free first and leave it empty.
         ~LIMDDSubspace() { for (LIMDDEdge* vector : this->basis) { edge_free(vector); } this->basis.clear(); }
+
+        void collect_garbage(); // Removes all diagram nodes not reachable from a vector of this subspace (clears QolDDer's caches)
 };
 
 #endif

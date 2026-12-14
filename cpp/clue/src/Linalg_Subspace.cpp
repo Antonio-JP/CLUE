@@ -38,6 +38,7 @@ V* Subspace<V,M,C>::reduce_vector(V* vector) {
         V* to_rem = this->scale(this->basis[i], coeff*this->coeff(-1.));
         // cout <<"\t\t\t    ( ): " << this->print_vector(to_rem) << endl;
         V* aux = this->add(result, to_rem);
+        this->free_vector(to_rem);
         this->free_vector(result); result = aux;
         // cout <<"\t\t\t    " << this->print_vector(result) << endl;
     }
