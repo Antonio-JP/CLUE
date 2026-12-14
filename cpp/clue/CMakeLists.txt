@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.19...3.28)
 
 project(CLUE
-        LANGUAGES CXX
+        LANGUAGES C CXX # C is needed for the QolDDer (LIMDD) submodule
         DESCRIPTION "Constrained LUmping of differential Equations in C++ - A faster implementation of linear model reduction.")
 
 # Setting up the C++ standard used

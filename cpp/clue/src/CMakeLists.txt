@@ -5,8 +5,8 @@ set(BUILD_MQT_CORE_TESTS
 add_subdirectory("${PROJECT_SOURCE_DIR}/extern/mqt-core" "extern/mqt-core"
                  EXCLUDE_FROM_ALL)
 
-# add QolDDer (LIMDD) targets
-enable_language(C)
+# add QolDDer (LIMDD) targets. QolDDer is written in C: the language is enabled in the top-level project().
+# QolDDer does not link paulilim itself, so CLUE links both below.
 add_subdirectory("${PROJECT_SOURCE_DIR}/extern/qoldder" "extern/qoldder"
                  EXCLUDE_FROM_ALL)
 

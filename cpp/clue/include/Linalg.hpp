@@ -11,6 +11,12 @@
 #include "QuantumComputation.hpp"
 #include "dd/Node.hpp"
 #include "dd/Package.hpp"
+// QolDDer (Pauli-LIMDD) headers: these carry their own extern "C" guards
+#include "qoldder.h"
+#include "linalg.h"
+#include "measurement.h"
+
+using LIMDDEdge = Edge; // Root edge of a QolDDer Pauli-LIMDD (a vector), cf. dd::vEdge for QMDDs
 
 using namespace std;
 using namespace clue;
@@ -274,6 +280,41 @@ class DDSubspace : public Subspace<dd::vEdge, qc::QuantumComputation, dd::Comple
                 this->package = pck; // Computation on this subspace work with a particular package
         }
         DDSubspace(luint qbits, dd::Package<>* pck) : DDSubspace(qbits, 1e-6, pck) { }
+};
+
+/**
+ * Subspace whose vectors are Pauli-LIMDDs from QolDDer (vectors are root edges `LIMDDEdge*`).
+ *
+ * Coefficients use dd::ComplexValue (as in DDSubspace), so the reduced matrices of both
+ * decision-diagram subspaces have the same type.
+ *
+ * QolDDer edges are allocated with malloc, so they are always released with edge_free
+ * (never with delete).
+*/
+class LIMDDSubspace : public Subspace<LIMDDEdge, qc::QuantumComputation, dd::ComplexValue> {
+    protected:
+        luint nQbits;
+        Diagram* diagram;
+
+        double norm(LIMDDEdge*); // Compute the norm of a vector from its pointer
+        dd::ComplexValue coeff(double c) { return dd::ComplexValue(c); } // Convert a real number into a coefficient
+        LIMDDEdge* apply(LIMDDEdge*, qc::QuantumComputation&); // Compute the application of M to V (i.e., M*V)
+        LIMDDEdge* scale(LIMDDEdge*, dd::ComplexValue); // Scales a vector using a complex number
+        LIMDDEdge* add(LIMDDEdge*, LIMDDEdge*); // Compute the addition of two vectors
+        dd::ComplexValue inner_product(LIMDDEdge*, LIMDDEdge*); // Compute the inner product of two vectors
+        LIMDDEdge* conjugate(LIMDDEdge*); // Conjugate a vector
+        void free_vector(LIMDDEdge* vector) { edge_free(vector); } // Free a vector
+        string print_vector(LIMDDEdge*); // Prints the full vector (exponential size: only for debugging)
+
+    public:
+        LIMDDSubspace(luint qbits, double error, Diagram* dgm) :
+            Subspace<LIMDDEdge, qc::QuantumComputation, dd::ComplexValue>(static_cast<luint>(pow(2, qbits)), error) {
+                this->nQbits = qbits;
+                this->diagram = dgm; // Computation on this subspace work with a particular diagram
+        }
+        LIMDDSubspace(luint qbits, Diagram* dgm) : LIMDDSubspace(qbits, 1e-6, dgm) { }
+        // The base destructor would `delete` the basis: we free it with edge_free first and leave it empty.
+        ~LIMDDSubspace() { for (LIMDDEdge* vector : this->basis) { edge_free(vector); } this->basis.clear(); }
 };
 
 #endif

@@ -170,6 +170,7 @@ vector<vector<C>> Subspace<V,M,C>::reduced_matrix(M& matrix) {
 
 template class Subspace<CCSparseVector, vector<CCSparseVector>, CC>;
 template class Subspace<dd::vEdge, qc::QuantumComputation, dd::ComplexValue>;
+template class Subspace<LIMDDEdge, qc::QuantumComputation, dd::ComplexValue>;
 
 /*******************************************************************************************************************
  * 
