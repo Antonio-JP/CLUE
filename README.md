@@ -9,21 +9,31 @@ This software also includes the extension of this algorithm to rational systems 
 Constrained lumping as type of exact order reduction for models defined by a system of ordinary differential equations (ODEs) with polynomial right-hand side.
 We will explain it using a toy example. Consider the system
 
-![$\begin{cases} \dot{x}_1  = x_2^2 + 4x_2x_3 + 4x_3^2,\\ \dot{x}_2  =  4x_3 - 2x_1,\\ \dot{x}_3  = x_1 + x_2 \end{cases}$](https://render.githubusercontent.com/render/math?math=%24%5Cbegin%7Bcases%7D%20%5Cdot%7Bx%7D_1%20%20%3D%20x_2%5E2%20%2B%204x_2x_3%20%2B%204x_3%5E2%2C%5C%5C%20%5Cdot%7Bx%7D_2%20%20%3D%20%204x_3%20-%202x_1%2C%5C%5C%20%5Cdot%7Bx%7D_3%20%20%3D%20x_1%20%2B%20x_2%20%5Cend%7Bcases%7D%24)
+```math
+\begin{cases} \dot{x}_1  = x_2^2 + 4x_2x_3 + 4x_3^2,\\ \dot{x}_2  =  4x_3 - 2x_1,\\ \dot{x}_3  = x_1 + x_2 \end{cases}
+```
 
-Assume that we are interested **only** in the dynamics of the variable ![$x_1$](https://render.githubusercontent.com/render/math?math=%24x_1%24). An example of constrained lumping in this case would be the following set of new variables
+Assume that we are interested **only** in the dynamics of the variable $`x_1`$. An example of constrained lumping in this case would be the following set of new variables
 
-![$y_1 = x_1 \quad \text{ and } y_2 = x_2 + 2x_3$](https://render.githubusercontent.com/render/math?math=%24y_1%20%3D%20x_1%20%5Cquad%20%5Ctext%7B%20and%20%7D%20y_2%20%3D%20x_2%20%2B%202x_3%24)
+```math
+y_1 = x_1 \quad \text{ and } y_2 = x_2 + 2x_3
+```
 
-The crucial feature of these variables is their derivatives can be written in terms of ![$y_1$](https://render.githubusercontent.com/render/math?math=%24y_1%24) and ![$y_2$](https://render.githubusercontent.com/render/math?math=%24y_2%24) only:
+The crucial feature of these variables is their derivatives can be written in terms of $`y_1`$ and $`y_2`$ only:
 
-![$\dot{y}_1 = \dot{x}_1 = (x_2 + 2x_3)^2 = y_2^2,$](https://render.githubusercontent.com/render/math?math=%24%5Cdot%7By%7D_1%20%3D%20%5Cdot%7Bx%7D_1%20%3D%20(x_2%20%2B%202x_3)%5E2%20%3D%20y_2%5E2%2C%24)
+```math
+\dot{y}_1 = \dot{x}_1 = (x_2 + 2x_3)^2 = y_2^2,
+```
 
-![$\dot{y}_2 = \dot{x}_2 + 2\dot{x}_3 = 2x_2 + 4x_3 = 2y_2.$](https://render.githubusercontent.com/render/math?math=%24%5Cdot%7By%7D_2%20%3D%20%5Cdot%7Bx%7D_2%20%2B%202%5Cdot%7Bx%7D_3%20%3D%202x_2%20%2B%204x_3%20%3D%202y_2.%24)
+```math
+\dot{y}_2 = \dot{x}_2 + 2\dot{x}_3 = 2x_2 + 4x_3 = 2y_2.
+```
 
 Therefore, the original system can be **reduced exactly** to the following system while keeping the variable of interest:
 
-![$\begin{cases} \dot{y}_1 = y_2^2,\\ \dot{y}_2 = 2y_2. \end{cases}$](https://render.githubusercontent.com/render/math?math=%24%5Cbegin%7Bcases%7D%20%5Cdot%7By%7D_1%20%3D%20y_2%5E2%2C%5C%5C%20%5Cdot%7By%7D_2%20%3D%202y_2.%20%5Cend%7Bcases%7D%24)
+```math
+\begin{cases} \dot{y}_1 = y_2^2,\\ \dot{y}_2 = 2y_2. \end{cases}
+```
 
 **In general,** constrained lumping is an exact model reduction by linear transformation that preserves a prescribed set of linear combinations of the unknown functions.
 For precise definition and more details, we refer to Section 2 of the paper.
@@ -32,15 +42,21 @@ For precise definition and more details, we refer to Section 2 of the paper.
 
 This software also works with differential systems. As a toy example, consider the following differential system:
 
-![$\begin{cases}\dot{x}=\frac{y}{x-y}\\\dot{y}=\frac{x}{x-y}\end{cases}$](https://render.githubusercontent.com/render/math?math=%24\begin{cases}\dot{x}=\frac{y}{x-y},%5C%5C%20\dot{y}=\frac{x}{x-y}.\end{cases}%24)
+```math
+\begin{cases} \dot{x} = \frac{y}{x-y},\\ \dot{y} = \frac{x}{x-y}. \end{cases}
+```
 
 Here we can consider the new variable
 
-![$z = x - y$](https://render.githubusercontent.com/render/math?math=z=x-y,)
+```math
+z = x - y
+```
 
-and then the derivative of this variable can be wrtiten as follows:
+and then the derivative of this variable can be written as follows:
 
-![$\dot{z} = \frac{y - x}{x - y} = 1$](https://render.githubusercontent.com/render/math?math=\dot{z}=\frac{y-x}{x-y}=1)
+```math
+\dot{z} = \dot{x} - \dot{y} = \frac{y - x}{x - y} = -1
+```
 
 ## What does CLUE do and how to use it?
 
@@ -61,7 +77,7 @@ from sympy import vring, QQ
 from clue import FODESystem
 ```
 
-2. Introduce the variables ![$x_1, x_2, x_3$](https://render.githubusercontent.com/render/math?math=%24x_1%2C%20x_2%2C%20x_3%24) by defining the ring of polynomials in these variables (``QQ`` refers to the fact that the coefficients are rational numbers, for other options see the tutorial)
+2. Introduce the variables $`x_1, x_2, x_3`$ by defining the ring of polynomials in these variables (``QQ`` refers to the fact that the coefficients are rational numbers, for other options see the tutorial)
 
 ```python
 R = vring(["x1", "x2", "x3"], QQ)
