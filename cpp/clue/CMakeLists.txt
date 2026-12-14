@@ -19,6 +19,7 @@ macro(CHECK_SUBMODULE_PRESENT modulename)
 endmacro()
 
 check_submodule_present(mqt-core)
+check_submodule_present(qoldder)
 
 # Including Boost into the linking and looking
 find_package(Boost)

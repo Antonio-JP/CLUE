@@ -5,6 +5,11 @@ set(BUILD_MQT_CORE_TESTS
 add_subdirectory("${PROJECT_SOURCE_DIR}/extern/mqt-core" "extern/mqt-core"
                  EXCLUDE_FROM_ALL)
 
+# add QolDDer (LIMDD) targets
+enable_language(C)
+add_subdirectory("${PROJECT_SOURCE_DIR}/extern/qoldder" "extern/qoldder"
+                 EXCLUDE_FROM_ALL)
+
 
 file(GLOB_RECURSE CLUE_HEADERS ${PROJECT_SOURCE_DIR}/include/*.hpp)
 
@@ -22,6 +27,7 @@ target_include_directories(${PROJECT_NAME} PUBLIC ${PROJECT_SOURCE_DIR}/include
 
 
 target_link_libraries(${PROJECT_NAME} PUBLIC MQT::CoreDD)
+target_link_libraries(${PROJECT_NAME} PUBLIC qoldder paulilim)
 
 # add alias
 add_library(${PROJECT_NAME}::CPP ALIAS ${PROJECT_NAME})
