@@ -10,3 +10,6 @@ ADD_TEST_EXECUTABLE(LA_Subspace_Tests)
 ADD_TEST_EXECUTABLE(LA_Vector_Tests)
 ADD_TEST_EXECUTABLE(RF_Tests)
 ADD_TEST_EXECUTABLE(LA_LIMDD_Tests)
+# The LIMDD tests compare a benchmark circuit with mqt-core's simulation
+target_compile_definitions(${PROJECT_NAME}_LA_LIMDD_Tests PRIVATE
+                           CLUE_CIRCUITS_DIR="${PROJECT_SOURCE_DIR}/../../tests/quantum/circuits")
