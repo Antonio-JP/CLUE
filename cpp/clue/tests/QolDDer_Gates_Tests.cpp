@@ -1,23 +1,27 @@
 /**
- * Reproducer for a QolDDer bug: controlled gates sometimes give wrong states in a diagram that has been used for
- * a while.
+ * Regression test for a QolDDer bug: controlled gates sometimes gave wrong states in a diagram that had been used
+ * for a while.
  *
  * Every controlled gate of QolDDer is applied, with every pair (control, target), to random states like those of
  * the SAT lumping (sums of |+>^n states with controlled phases, X gates and CNOTs), and compared with mqt-core.
  * This is done twice: with one diagram for the whole run, and with a fresh diagram for each state.
  *
- * What it showed (QolDDer a416b30, default scalar threshold 1e-14):
- *  - with a fresh diagram for each state, every result is exact (errors below 1e-13);
- *  - with one diagram for the whole run, some results of cu, crx, cry, crz, swap (and, with other thresholds, cnot
- *    and the controlled diagonal gate) are wrong, with errors up to about 0.7, more often for the gates tested later;
- *  - clearing the operation cache before every gate does not help (it makes it worse), so it is not a stale cache;
- *  - the number of wrong results depends on the scalar threshold: none at 1e-10, more at 1e-16. On the SAT lumpings
- *    no threshold avoids it, so the fix belongs in QolDDer.
- * At the level of CLUE, `CLUE_compare_backends sat -m 3 -M 7 -r 3 -seed 100` shows the same bug: the LIMDD lumping
- * of most SAT instances from 4 qubits is wrong.
+ * The bug (QolDDer a416b30, default scalar threshold 1e-14): with one diagram for the whole run, up to a hundred
+ * results were wrong, with errors up to about 0.7; with a fresh diagram per state, all were exact. The cause was
+ * numerical. A cancellation in edges_plus leaves a residue just above the scalar threshold (|a - a| ~ 1e-14). With
+ * low factoring (NORM_LOW, then the default) such a residue on a low edge became the divisor: the node got a high
+ * scalar of ~1e13 and its incoming label a scalar of ~1e-14. QolDDer snaps scalars to stored ones, and tests them
+ * for zero, with an ABSOLUTE threshold, so that tiny label could change by a large relative amount, an O(1) error in
+ * the state. make_edge also snapped the tiny intermediate top scalar before high determinism multiplied it by the
+ * huge high scalar. Why the age of the diagram matters: in a long-used scalar storage, O(1) values that should cancel
+ * exactly snap to different stored values up to the threshold apart, so the cancellation leaves a residue of at least
+ * the threshold (1191 of 3933 cancellations in the long-lived run, 1 of 3482 with fresh diagrams). From a threshold
+ * of 1e-12 all residues are below it and are rounded to zero; at 1e-16 plain rounding already leaves residues above it.
+ * Fixed in QolDDer by making NORM_MAX (|high scalar| <= 1) the default and by snapping the top scalar only once it is
+ * final. Each change alone still left wrong results at some thresholds.
  *
  * Usage: CLUE_QolDDer_Gates_Tests [scalar threshold]
- * The test fails (exit code 1) if any result is wrong. It is disabled in ctest until QolDDer is fixed.
+ * The test fails (exit code 1) if any result is wrong.
 */
 #include "Linalg.hpp"
 
@@ -39,7 +43,7 @@ static const double TOLERANCE = 1e-9;     // Largest error of a correct result
 static double scalar_threshold = 1e-14;   // QolDDer's default
 static mt19937 random_engine(7);           // Fixed seed: the run is deterministic
 
-static Diagram* new_diagram() { return diagram_init_args(1 << 20, 1 << 16, scalar_threshold, NORM_LOW, true); }
+static Diagram* new_diagram() { return diagram_init_args(1 << 20, 1 << 16, scalar_threshold, NORM_MAX, true); }  // NORM_MAX: as diagram_init()
 static DenseVector dense(Diagram* diagram, LIMDDEdge* edge) {
     Scalar* amplitudes = edge_to_vector(diagram, edge);
     DenseVector result(1UL << N_QUBITS);

@@ -13,7 +13,7 @@ ADD_TEST_EXECUTABLE(LA_LIMDD_Tests)
 # The LIMDD tests compare a benchmark circuit with mqt-core's simulation
 target_compile_definitions(${PROJECT_NAME}_LA_LIMDD_Tests PRIVATE
                            CLUE_CIRCUITS_DIR="${PROJECT_SOURCE_DIR}/../../tests/quantum/circuits")
-# Reproducer of a QolDDer bug (controlled gates give wrong states in a long-used diagram): it fails until QolDDer
-# is fixed, so it is disabled. Run build/tests/CLUE_QolDDer_Gates_Tests directly, and enable it once it passes.
+# Regression test of a QolDDer bug (controlled gates gave wrong states in a long-used diagram), at the default
+# scalar threshold and at 1e-16, where the bug showed most
 ADD_TEST_EXECUTABLE(QolDDer_Gates_Tests)
-set_tests_properties(QolDDer_Gates_Tests PROPERTIES DISABLED TRUE)
+add_test(NAME QolDDer_Gates_Tests_threshold_1e-16 COMMAND ${PROJECT_NAME}_QolDDer_Gates_Tests 1e-16)

@@ -165,7 +165,7 @@ static void test_subspace() {
 static void test_garbage_collection() {
     const luint n = 4;
     // A small node table, so that absorbing vectors fills it and triggers garbage collection
-    Diagram* diagram = diagram_init_args(1 << 8, 1 << 8, 1e-14, NORM_LOW, true);
+    Diagram* diagram = diagram_init_args(1 << 8, 1 << 8, 1e-14, NORM_MAX, true); // Default args, except the sizes
     {
         TestLIMDDSubspace space(n, 1e-6, diagram);
         for (luint k = 0; k < 12; k++) {
