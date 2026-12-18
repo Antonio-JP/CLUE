@@ -73,6 +73,7 @@ The results of the script are stored in CSV files in the folder `results`. Each 
   * `clue`, `ddsim` or `direct`: indicates a reduction of the model is done using CLUE, DDSIM or a specific CLUE version explioting the diagonal structure of the problem.
   * `full_clue`, `full_ddsim` or `full_direct`: indicates the execution of $\sqrt{N}$ iterations of the model. In `full_clue` and `full_direct` we first perform a model reduction using CLUE (in case of `direct`, we exploit the diagonal structure of the problem). In `full_ddsim` we do the simulations directly using DDSIM.
   * `limdd` (C++ scripts `table1_cpp.sh` and `table2_cpp.sh` only): indicates a reduction of the model done as with `ddsim`, but storing the vectors as LIMDDs (using QolDDer) instead of QMDDs. Multi-controlled gates use QolDDer's native multi-controlled gates.
+  * `full_limdd` (C++ scripts only, type `LIMDD_ALONE`): the execution of the iterations directly on LIMDDs (using QolDDer), as `full_ddsim` does with DDSIM.
 
 In these files, each line contains information for one execution over one instance of the problem. In order to obtain the averages displayed in the paper, we provide a Python script `print_table.py` that compiles and averages the result on one of the CSV files. This script also can create the whole tables of the paper with the following command:
 

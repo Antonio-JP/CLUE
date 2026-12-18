@@ -11,7 +11,8 @@ enum ExperimentType {
     DDSIM,      // Experiment will reduce with DD and then iterate
     DIRECT,     // Experiment will reduce with DIRECT and then iterate
     DDSIM_ALONE, // Experiment will run the iteration on DD without reduction
-    LIMDD       // Experiment will reduce with LIMDD (QolDDer) and then iterate
+    LIMDD,      // Experiment will reduce with LIMDD (QolDDer) and then iterate
+    LIMDD_ALONE // Experiment will run the iteration on LIMDD (QolDDer) without reduction
 };
 
 ExperimentType ExperimentType_fromString(string);
@@ -89,6 +90,10 @@ class Experiment {
         void run_ddsim_alone();
         /* Method that runs the LIMDD reduction (only used when this->type == LIMDD) */
         void run_limdd();
+        /* Method that runs the iteration on LIMDD without reduction (only used when this->type == LIMDD_ALONE) */
+        void run_limdd_alone();
+        /* Applies `circuit` to `current` and returns the result (a vector of `simulator`); `current` is released if `owned` */
+        LIMDDEdge* iterate_limdd(LIMDDSubspace& simulator, LIMDDEdge* current, bool owned, qc::QuantumComputation& circuit);
 
     public:
         /** CONSTRUCTORS **/

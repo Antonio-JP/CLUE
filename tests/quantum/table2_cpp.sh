@@ -11,7 +11,7 @@ NEXPERIMENTS=17
 EXPERIMENTS=("ae" "dj" "ghz" "graphstate" "hhl" "portfolioqaoa" "portfoliovqe" "pricingcall" "pricingput" "qft" "qnn" "qpeexact" "qpeinexact" "qwalk" "tsp" "vqe" "wstate")
 OBSERVABLE=("0")
 ## This are the different types of approaches
-TESTS="DDSIM_ALONE DDSIM LIMDD CLUE"
+TESTS="DDSIM_ALONE LIMDD_ALONE DDSIM LIMDD CLUE"
 REPEATS=5
 MIN=3
 MAXSIZES=(10 30 16 15 11 10 10 15 15 27 10 11 10 11 9 10 10)

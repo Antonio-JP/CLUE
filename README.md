@@ -213,7 +213,5 @@ Reults are appended to the files in tests/quantum/results, so be sure to backup 
 
 print results:
 ```bash
-for f in "[result-cpp]"q_*.csv; do [ -s "$f" ] && ! head -1 "$f" | grep -q '^size,' && sed -i '1i size,bound,name,obs,time_lumping,red. ratio, kappa,time_iterations,time,formula' "$f"; done
+pixi run python -W ignore print_table.py table1 -cpp
 ```
-
-

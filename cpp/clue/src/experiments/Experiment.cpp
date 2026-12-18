@@ -22,6 +22,8 @@ ExperimentType ExperimentType_fromString(string value) {
         return ExperimentType::DDSIM_ALONE;
     } else if (upper == "LIMDD") {
         return ExperimentType::LIMDD;
+    } else if (upper == "LIMDD_ALONE") {
+        return ExperimentType::LIMDD_ALONE;
     } else {
         throw logic_error("Unrecognize experiment type from string (" + value + ")");
     }
@@ -38,6 +40,8 @@ string ExperimentType_toString(ExperimentType type) {
             return "full_ddsim";
         case ExperimentType::LIMDD:
             return "limdd";
+        case ExperimentType::LIMDD_ALONE:
+            return "full_limdd";
         default:
             throw logic_error("Unrecognized type for experiment");
     }
@@ -337,6 +341,55 @@ void Experiment::run_limdd() {
 
     return;
 }
+/**
+ * Method that runs the iteration on LIMDD without reduction (only used when this->type == LIMDD_ALONE).
+ *
+ * It is the DDSIM_ALONE execution with the state stored as a LIMDD (QolDDer) instead of a QMDD. As in run_limdd, the
+ * execution uses a diagram of its own, freed at the end.
+*/
+void Experiment::run_limdd_alone() {
+    cerr << "+++ [limdd-only @ " << this->name << "] Computing LIMDD ONLY execution for " << this->name << endl;
+    unique_ptr<Diagram, decltype(&diagram_free)> diagram(diagram_init(), diagram_free);
+    clock_t begin = clock();
+    cerr << "+++ [limdd-only @ " << this->name << "] Setting up observable (" << this->observable << ") and system..."<< endl;
+    unique_ptr<LIMDDEdge, decltype(&edge_free)> obs(this->limdd_observable(diagram.get()), edge_free);
+    double par_value = 1./(pow(2., static_cast<double>(this->size()))*static_cast<double>(10*this->iterations));
+    unique_ptr<qc::QuantumComputation> U_P(this->quantum(par_value));
+    unique_ptr<qc::QuantumComputation> U_B(this->quantum_B(par_value));
+
+    cerr << "+++ [limdd-only @ " << this->name << "] Computing the iteration (U_P*U_B)^iterations..." << endl;
+    // The subspace only applies the circuits: it keeps the current state safe from its garbage collection
+    LIMDDSubspace simulator = LIMDDSubspace(this->size(), diagram.get());
+    clock_t b_iteration = clock();
+    LIMDDEdge* current = nullptr; // The current state, a vector of `simulator` (nullptr while it is still `obs`)
+    try {
+        for (luint i = 0; i < this->iterations; i++) {
+            current = this->iterate_limdd(simulator, current == nullptr ? obs.get() : current, current != nullptr, *U_P);
+            current = this->iterate_limdd(simulator, current, true, *U_B);
+        }
+    } catch (...) {
+        if (current != nullptr) { simulator.release(current); }
+        throw;
+    }
+    clock_t a_iteration = clock();
+    clock_t end = clock();
+    NodeID final_node = current == nullptr ? obs->node_id : current->node_id; // Not timed: only for comparing sizes
+    cerr << "+++ [limdd-only @ " << this->name << "] Final state: " << diagram_get_span_size(diagram.get(), final_node) << " nodes" << endl;
+    if (current != nullptr) { simulator.release(current); }
+
+    // We store the data
+    this->red_time = 0.0;
+    this->it_time = time_to_double(b_iteration, a_iteration);
+    this->tot_time = time_to_double(begin, end);
+
+    return;
+}
+/* Applies `circuit` to `current` and returns the result (a vector of `simulator`); `current` is released if `owned` */
+LIMDDEdge* Experiment::iterate_limdd(LIMDDSubspace& simulator, LIMDDEdge* current, bool owned, qc::QuantumComputation& circuit) {
+    LIMDDEdge* next = simulator.simulate(current, circuit); // If this throws, `current` stays alive (the caller frees it)
+    if (owned) { simulator.release(current); }
+    return next;
+}
 
 // PUBLIC METHODS
 /* Method that runs the experiment */
@@ -359,6 +412,9 @@ void Experiment::run() {
             break;
         case ExperimentType::LIMDD:
             run_limdd();
+            break;
+        case ExperimentType::LIMDD_ALONE:
+            run_limdd_alone();
             break;
         default:
             throw logic_error("Unexpected value for type of Experiment");

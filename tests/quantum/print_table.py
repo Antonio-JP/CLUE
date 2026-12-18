@@ -94,15 +94,28 @@ def table1(*, cpp:bool=False, out:str="text", formt="sci"):
         d_sat_clue.iloc[:, 0] = (2.0**d_sat_clue.index.to_numpy()) * d_sat_clue.iloc[:, 0].to_numpy()
         d_sat_ddsim = process_averages("q_sat_ddsim", remove_outliers=False, add_times=False, cpp=True)["red. ratio"].droplevel(0).to_frame().rename(columns={"red. ratio" : ("SAT", "d-DD")})
         d_sat_ddsim.iloc[:, 0] = (2.0**d_sat_ddsim.index.to_numpy()) * d_sat_ddsim.iloc[:, 0].to_numpy()
-        def limdd_time(table, label):
+        def limdd_time(table, label, column="LIMDD+CLUE"):
             # LIMDD runs may be missing or empty (e.g. Grover with 3+ controls is unsupported)
             path = os.path.join(SCRIPT_DIR, "results", f"[result-cpp]{table}.csv")
             if not os.path.exists(path) or os.path.getsize(path) == 0:
                 return None
-            return process_averages(table, remove_outliers=False, add_times=False, cpp=True)["time"].droplevel(0).to_frame().rename(columns={"time" : (label, "LIMDD+CLUE")})
+            return process_averages(table, remove_outliers=False, add_times=False, cpp=True)["time"].droplevel(0).to_frame().rename(columns={"time" : (label, column)})
         time_grover_limdd = limdd_time("q_search_limdd", "Grover")
         time_sat_limdd = limdd_time("q_sat_limdd", "SAT")
         time_maxcut_limdd = limdd_time("q_maxcut_limdd", "MAXCUT")
+        # LIMDD without reduction
+        time_grover_limdd_alone = limdd_time("q_search_full_limdd", "Grover", "LIMDD")
+        time_sat_limdd_alone = limdd_time("q_sat_full_limdd", "SAT", "LIMDD")
+        time_maxcut_limdd_alone = limdd_time("q_maxcut_full_limdd", "MAXCUT", "LIMDD")
+        def limdd_dim(table, label):
+            path = os.path.join(SCRIPT_DIR, "results", f"[result-cpp]{table}.csv")
+            if not os.path.exists(path) or os.path.getsize(path) == 0:
+                return None
+            d = process_averages(table, remove_outliers=False, add_times=False, cpp=True)["red. ratio"].droplevel(0).to_frame().rename(columns={"red. ratio" : (label, "d-LIMDD")})
+            d.iloc[:, 0] = (2.0**d.index.to_numpy()) * d.iloc[:, 0].to_numpy()
+            return d
+        d_sat_limdd = limdd_dim("q_sat_limdd", "SAT")
+        d_maxcut_limdd = limdd_dim("q_maxcut_limdd", "MAXCUT")
         time_maxcut_clue = process_averages("q_maxcut_clue", remove_outliers=False, add_times=False, cpp=True)["time"].droplevel(0).to_frame().rename(columns={"time" : ("MAXCUT", "CLUE")})
         time_maxcut_ddsim = process_averages("q_maxcut_ddsim", remove_outliers=False, add_times=False, cpp=True)["time"].droplevel(0).to_frame().rename(columns={"time" : ("MAXCUT", "DDSIM+CLUE")})
         time_maxcut_ddsim_alone = process_averages("q_maxcut_full_ddsim", remove_outliers=False, add_times=False, cpp=True)["time"].droplevel(0).to_frame().rename(columns={"time" : ("MAXCUT", "DDSIM")})
@@ -117,20 +130,25 @@ def table1(*, cpp:bool=False, out:str="text", formt="sci"):
                 time_grover_ddsim, 
                 time_grover_ddsim_alone, 
                 time_grover_limdd,
+                time_grover_limdd_alone,
                 # SAT
                 time_sat_clue, 
                 time_sat_ddsim, 
                 time_sat_ddsim_alone, 
                 time_sat_limdd,
+                time_sat_limdd_alone,
                 d_sat_clue, 
                 d_sat_ddsim,
+                d_sat_limdd,
                 # CUT
                 time_maxcut_clue, 
                 time_maxcut_ddsim, 
                 time_maxcut_ddsim_alone, 
                 time_maxcut_limdd,
+                time_maxcut_limdd_alone,
                 d_maxcut_clue, 
-                d_maxcut_ddsim
+                d_maxcut_ddsim,
+                d_maxcut_limdd
             ]
         
         # return columns

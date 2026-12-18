@@ -324,6 +324,11 @@ class LIMDDSubspace : public Subspace<LIMDDEdge, qc::QuantumComputation, dd::Com
         ~LIMDDSubspace() { for (LIMDDEdge* vector : this->basis) { edge_free(vector); } this->basis.clear(); }
 
         void collect_garbage(); // Removes all diagram nodes not reachable from a vector of this subspace (clears QolDDer's caches)
+
+        // Simulation without lumping (used by the LIMDD_ALONE experiments). The result of `simulate` is a new vector
+        // of this subspace (protected from garbage collection) that must be freed with `release`.
+        LIMDDEdge* simulate(LIMDDEdge* v, qc::QuantumComputation& M) { return this->apply(v, M); }
+        void release(LIMDDEdge* v) { this->free_vector(v); }
 };
 
 #endif
