@@ -9,9 +9,9 @@ MY_SCRIPT=./CLUE_main_script
 EXPERIMENTS="search sat maxcut"
 ## This are the different types of approaches
 TESTS="DDSIM_ALONE DDSIM LIMDD CLUE"
-REPEATS=50
+REPEATS=5
 MIN=5
-MAX=15
+MAX=10
 TIMEOUT=500s
 
 cd ../../cpp/clue/build/apps

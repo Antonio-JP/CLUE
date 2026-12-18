@@ -6,6 +6,8 @@ from math import inf
 SCRIPT_DIR = os.path.dirname(__file__)
 
 pd.set_option('display.max_rows', 500)
+pd.set_option('display.max_columns', None)
+pd.set_option('display.width', None)
 
 #######################################################################################
 ### PROCESSING METHODS
@@ -91,6 +93,15 @@ def table1(*, cpp:bool=False, out:str="text", formt="sci"):
         d_sat_ddsim = process_averages("q_sat_ddsim", remove_outliers=False, add_times=False, cpp=True)["red. ratio"].droplevel(0).to_frame().rename(columns={"red. ratio" : ("SAT", "d-DD")})
         for i in range(len(d_sat_ddsim)):
             d_sat_ddsim.iloc[i][0] = 2**d_sat_ddsim.iloc[i].name * d_sat_ddsim.iloc[i][0]
+        def limdd_time(table, label):
+            # LIMDD runs may be missing or empty (e.g. Grover with 3+ controls is unsupported)
+            path = os.path.join(SCRIPT_DIR, "results", f"[result-cpp]{table}.csv")
+            if not os.path.exists(path) or os.path.getsize(path) == 0:
+                return None
+            return process_averages(table, remove_outliers=False, add_times=False, cpp=True)["time"].droplevel(0).to_frame().rename(columns={"time" : (label, "LIMDD+CLUE")})
+        time_grover_limdd = limdd_time("q_search_limdd", "Grover")
+        time_sat_limdd = limdd_time("q_sat_limdd", "SAT")
+        time_maxcut_limdd = limdd_time("q_maxcut_limdd", "MAXCUT")
         time_maxcut_clue = process_averages("q_maxcut_clue", remove_outliers=False, add_times=False, cpp=True)["time"].droplevel(0).to_frame().rename(columns={"time" : ("MAXCUT", "CLUE")})
         time_maxcut_ddsim = process_averages("q_maxcut_ddsim", remove_outliers=False, add_times=False, cpp=True)["time"].droplevel(0).to_frame().rename(columns={"time" : ("MAXCUT", "DDSIM+CLUE")})
         time_maxcut_ddsim_alone = process_averages("q_maxcut_full_ddsim", remove_outliers=False, add_times=False, cpp=True)["time"].droplevel(0).to_frame().rename(columns={"time" : ("MAXCUT", "DDSIM")})
@@ -106,16 +117,19 @@ def table1(*, cpp:bool=False, out:str="text", formt="sci"):
                 time_grover_clue, 
                 time_grover_ddsim, 
                 time_grover_ddsim_alone, 
+                time_grover_limdd,
                 # SAT
                 time_sat_clue, 
                 time_sat_ddsim, 
                 time_sat_ddsim_alone, 
+                time_sat_limdd,
                 d_sat_clue, 
                 d_sat_ddsim,
                 # CUT
                 time_maxcut_clue, 
                 time_maxcut_ddsim, 
                 time_maxcut_ddsim_alone, 
+                time_maxcut_limdd,
                 d_maxcut_clue, 
                 d_maxcut_ddsim
             ]
@@ -124,7 +138,7 @@ def table1(*, cpp:bool=False, out:str="text", formt="sci"):
 
         data = reduce(
             lambda p, q : p.merge(q, how="outer", left_index=True, right_index=True), 
-            columns)
+            [c for c in columns if c is not None])
     
     ## Now 'data' contains the table to be formatted
     data.index.name = None
@@ -148,9 +162,9 @@ def table1(*, cpp:bool=False, out:str="text", formt="sci"):
             for k in data.columns
         })
         ## Highligh the minimum in each case
-        styler.highlight_min(subset=[("Grover","CLUE"), ("Grover","DDSIM+CLUE"), ("Grover","DDSIM")], axis=1, props="font-weight:bold;")
-        styler.highlight_min(subset=[("SAT","CLUE"), ("SAT","DDSIM+CLUE"), ("SAT","DDSIM")], axis=1, props="font-weight:bold;")
-        styler.highlight_min(subset=[("MAXCUT","CLUE"), ("MAXCUT","DDSIM+CLUE"), ("MAXCUT","DDSIM")], axis=1, props="font-weight:bold;")
+        styler.highlight_min(subset=[c for c in data.columns if c[0] == "Grover" and not c[1].startswith("d-")], axis=1, props="font-weight:bold;")
+        styler.highlight_min(subset=[c for c in data.columns if c[0] == "SAT" and not c[1].startswith("d-")], axis=1, props="font-weight:bold;")
+        styler.highlight_min(subset=[c for c in data.columns if c[0] == "MAXCUT" and not c[1].startswith("d-")], axis=1, props="font-weight:bold;")
         
         ## Deciding the output of the table
         if out == "latex":

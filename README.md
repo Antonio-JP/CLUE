@@ -125,3 +125,89 @@ pip install .
 ```
 
 in the folder where the repository is downloaded.
+
+
+## Building
+
+get the latest versions of the mqt-ddsim, qoldder and paulilim submodules
+```bash 
+git submodule update --init --recursive
+```
+
+install the dependencies:
+```bash
+sudo apt install build-essential cmake libboost-dev
+```
+
+Configure:
+```bash
+cmake -S cpp/clue -B cpp/clue/build -DCMAKE_BUILD_TYPE=Release
+```
+
+build:
+```bash
+cmake --build cpp/clue/build -j 8
+```
+
+tests:
+```bash
+cd cpp/clue/build && ctest
+```
+
+To acces the actual experiments, go to ```cpp/clue/build/apps``` with
+```bash
+cd apps
+```
+
+run one experiment:
+One experiment type, for sizes n..N, with one method
+```bash
+./CLUE_main_script <exp> -m <n> -M <N> -r <reps> -t <method>
+```
+for example:
+```bash
+./CLUE_main_script sat -m 5 -M 10 -r 1 -t limdd
+```
+
+
+
+Run one qasm circuit
+The same, on a circuit specified with a qasm file
+```bash
+./CLUE_main_QASM <name> <file.qasm> -m .. -M .. -r .. -t .. [-obs ..]
+```
+for example:
+```bash
+printf 'OPENQASM 2.0;\ninclude "qelib1.inc";\nqreg q[3];\nh q[0];\ncx q[0],q[1];\ncx q[1],q[2];\n' > ghz3.qasm
+./CLUE_main_QASM ghz3 ghz3.qasm -m 2 -M 5 -r 1 -t limdd -obs 0
+```
+
+Compare backends:
+DDSIM vs LIMDD on identical instances, as a check
+```bash
+./CLUE_compare_backends <sat|maxcut|search|benchmark> -m .. -M .. -r .. -seed ..
+```
+for example
+```bash
+./CLUE_compare_backends maxcut -m 5 -M 10 -r 1 -seed 42
+```
+
+to run all benchmarks, go to ```tests/quantum```
+```bash
+cd ../../../..
+cd tests/quantum
+```
+
+Run all benchmarks (table 1 and 2 from the publication):
+```bash 
+bash table1_cpp.sh
+```
+
+```bash
+bash table2_cpp.sh | bash
+```
+
+Reults are appended to the files in tests/quantum/results, so be sure to backup any old tables and move them out of the folder if you want a fresh start.
+
+
+
