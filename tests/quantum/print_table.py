@@ -14,6 +14,9 @@ pd.set_option('display.width', None)
 #######################################################################################
 def process_averages(table: str, observable = "all", kappa = "all", skip_kappa = None, remove_outliers: bool = True, without_infinity: bool = False, add_times: bool = False, cpp: bool = False):
     data = pd.read_csv(os.path.join(SCRIPT_DIR, "results", f"[result{'-cpp' if cpp else ''}]{table}.csv"))
+    if cpp and "size" not in data.columns: # CLUE_main_script appends rows without writing a header
+        data = pd.read_csv(os.path.join(SCRIPT_DIR, "results", f"[result-cpp]{table}.csv"), header=None,
+                           names=["size","bound","name","obs","time_lumping","red. ratio"," kappa","time_iterations","time","formula"])
 
     ## CLEANING THE DATA
     if remove_outliers and len(data) > 20: # we require enough data to remove outliers
@@ -88,11 +91,9 @@ def table1(*, cpp:bool=False, out:str="text", formt="sci"):
         time_sat_ddsim = process_averages("q_sat_ddsim", remove_outliers=False, add_times=False, cpp=True)["time"].droplevel(0).to_frame().rename(columns={"time" : ("SAT", "DDSIM+CLUE")})
         time_sat_ddsim_alone = process_averages("q_sat_full_ddsim", remove_outliers=False, add_times=False, cpp=True)["time"].droplevel(0).to_frame().rename(columns={"time" : ("SAT", "DDSIM")})
         d_sat_clue = process_averages("q_sat_clue", remove_outliers=False, add_times=False, cpp=True)["red. ratio"].droplevel(0).to_frame().rename(columns={"red. ratio" : ("SAT", "d-CLUE")})
-        for i in range(len(d_sat_clue)):
-            d_sat_clue.iloc[i][0] = 2**d_sat_clue.iloc[i].name * d_sat_clue.iloc[i][0]
+        d_sat_clue.iloc[:, 0] = (2.0**d_sat_clue.index.to_numpy()) * d_sat_clue.iloc[:, 0].to_numpy()
         d_sat_ddsim = process_averages("q_sat_ddsim", remove_outliers=False, add_times=False, cpp=True)["red. ratio"].droplevel(0).to_frame().rename(columns={"red. ratio" : ("SAT", "d-DD")})
-        for i in range(len(d_sat_ddsim)):
-            d_sat_ddsim.iloc[i][0] = 2**d_sat_ddsim.iloc[i].name * d_sat_ddsim.iloc[i][0]
+        d_sat_ddsim.iloc[:, 0] = (2.0**d_sat_ddsim.index.to_numpy()) * d_sat_ddsim.iloc[:, 0].to_numpy()
         def limdd_time(table, label):
             # LIMDD runs may be missing or empty (e.g. Grover with 3+ controls is unsupported)
             path = os.path.join(SCRIPT_DIR, "results", f"[result-cpp]{table}.csv")
@@ -106,11 +107,9 @@ def table1(*, cpp:bool=False, out:str="text", formt="sci"):
         time_maxcut_ddsim = process_averages("q_maxcut_ddsim", remove_outliers=False, add_times=False, cpp=True)["time"].droplevel(0).to_frame().rename(columns={"time" : ("MAXCUT", "DDSIM+CLUE")})
         time_maxcut_ddsim_alone = process_averages("q_maxcut_full_ddsim", remove_outliers=False, add_times=False, cpp=True)["time"].droplevel(0).to_frame().rename(columns={"time" : ("MAXCUT", "DDSIM")})
         d_maxcut_clue = process_averages("q_maxcut_clue", remove_outliers=False, add_times=False, cpp=True)["red. ratio"].droplevel(0).to_frame().rename(columns={"red. ratio" : ("MAXCUT", "d-CLUE")})
-        for i in range(len(d_maxcut_clue)):
-            d_maxcut_clue.iloc[i][0] = 2**d_maxcut_clue.iloc[i].name * d_maxcut_clue.iloc[i][0]
+        d_maxcut_clue.iloc[:, 0] = (2.0**d_maxcut_clue.index.to_numpy()) * d_maxcut_clue.iloc[:, 0].to_numpy()
         d_maxcut_ddsim = process_averages("q_maxcut_ddsim", remove_outliers=False, add_times=False, cpp=True)["red. ratio"].droplevel(0).to_frame().rename(columns={"red. ratio" : ("MAXCUT", "d-DD")})
-        for i in range(len(d_maxcut_ddsim)):
-            d_maxcut_ddsim.iloc[i][0] = 2**d_maxcut_ddsim.iloc[i].name * d_maxcut_ddsim.iloc[i][0]
+        d_maxcut_ddsim.iloc[:, 0] = (2.0**d_maxcut_ddsim.index.to_numpy()) * d_maxcut_ddsim.iloc[:, 0].to_numpy()
 
         columns = [
                 # Grover

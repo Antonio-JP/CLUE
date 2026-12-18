@@ -84,4 +84,6 @@ docs/_sources
 
 tests/quantum/packages
 tests/quantum/*.zip
-tests/quantum/**.tex
+tests/quantum/**.tex# pixi environments
+.pixi/*
+!.pixi/config.toml
