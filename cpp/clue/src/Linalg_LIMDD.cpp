@@ -16,8 +16,8 @@
 // Every operation is applied in place to a LIMDD root edge, with the same matrix as mqt-core gives it (so that
 // LIMDDSubspace and DDSubspace compute the same results). Qubit q of mqt-core is qubit q of QolDDer (in both,
 // qubit 0 is the least significant bit). Negative controls are turned into positive ones by applying X before
-// and after the gate (X only changes the root label of a LIMDD). QolDDer offers gates with at most one control:
-// gates with two controls are decomposed and gates with more controls are not supported yet.
+// and after the gate (X only changes the root label of a LIMDD). Gates with two or more controls use QolDDer's
+// native multi-controlled gates (mcx, mcy, mcz, mcp) where they exist, and are decomposed into them otherwise.
 
 using GateMatrix = dd::GateMatrix; // Matrix [[m[0], m[1]], [m[2], m[3]]] of a single-qubit gate
 using Complex = std::complex<double>;
@@ -50,15 +50,6 @@ static GateMatrix single_qubit_matrix(qc::OpType type, const vector<dd::fp>& par
         case qc::RZ: return dd::rzMat(parameter[0]);
         default: throw logic_error("LIMDDSubspace: '" + gate_name(type) + "' is not a single-qubit gate");
     }
-}
-static GateMatrix dagger(const GateMatrix& m) { return {conj(m[0]), conj(m[2]), conj(m[1]), conj(m[3])}; }
-/* A unitary square root of a unitary 2x2 matrix: (m + s I) / sqrt(trace(m) + 2s) with s^2 = det(m) */
-static GateMatrix square_root(const GateMatrix& m) {
-    Complex s = sqrt(m[0] * m[3] - m[1] * m[2]);
-    Complex trace = m[0] + m[3];
-    if (abs(trace - 2. * s) > abs(trace + 2. * s)) { s = -s; } // The sign that keeps the denominator away from 0
-    Complex t = sqrt(trace + 2. * s);
-    return {(m[0] + s) / t, m[1] / t, m[2] / t, (m[3] + s) / t};
 }
 /**
  * Angles with m = e^{i gamma} U(theta, phi, lambda) for a unitary 2x2 matrix m, where U is the U gate of OpenQASM:
@@ -137,36 +128,58 @@ static void apply_controlled(Diagram* diagram, LIMDDEdge* state, qc::OpType type
     }
 }
 /* Applies a Toffoli gate (the Clifford+T decomposition used by QolDDer's qasm simulator) */
-static void apply_toffoli(Diagram* diagram, LIMDDEdge* state, size_t a, size_t b, size_t target) {
-    edge_apply_h(diagram, state, target);
-    edge_apply_cnot(diagram, state, b, target);
-    edge_apply_tdg(diagram, state, target);
-    edge_apply_cnot(diagram, state, a, target);
-    edge_apply_t(diagram, state, target);
-    edge_apply_cnot(diagram, state, b, target);
-    edge_apply_tdg(diagram, state, target);
-    edge_apply_cnot(diagram, state, a, target);
-    edge_apply_t(diagram, state, b);
-    edge_apply_t(diagram, state, target);
-    edge_apply_h(diagram, state, target);
-    edge_apply_cnot(diagram, state, a, b);
-    edge_apply_t(diagram, state, a);
-    edge_apply_tdg(diagram, state, b);
-    edge_apply_cnot(diagram, state, a, b);
+/**
+ * Angles with m = e^{i alpha} RZ(beta) RY(gamma) RZ(delta) for a unitary 2x2 matrix m (ZYZ decomposition), where
+ * RZ(beta) RY(gamma) RZ(delta) = [[e^{-i(beta+delta)/2} cos(gamma/2), -e^{-i(beta-delta)/2} sin(gamma/2)],
+ *                                 [e^{i(beta-delta)/2} sin(gamma/2),   e^{i(beta+delta)/2} cos(gamma/2)]]
+*/
+static void zyz_angles(const GateMatrix& m, double& alpha, double& beta, double& gamma, double& delta) {
+    alpha = arg(m[0] * m[3] - m[1] * m[2]) / 2; // det(m) = e^{2 i alpha}
+    Complex a = m[0] * std::polar(1., -alpha), b = m[2] * std::polar(1., -alpha); // First column of the SU(2) part
+    gamma = 2 * atan2(abs(b), abs(a));
+    double sum = abs(a) > MATRIX_TOLERANCE ? -2 * arg(a) : 0;       // beta + delta (free when cos(gamma/2) = 0)
+    double difference = abs(b) > MATRIX_TOLERANCE ? 2 * arg(b) : 0; // beta - delta (free when sin(gamma/2) = 0)
+    beta = (sum + difference) / 2;
+    delta = (sum - difference) / 2;
 }
 /**
- * Applies a single-qubit gate U with two (positive) controls a and b. The Toffoli gate uses its Clifford+T
- * decomposition; other gates use C(a,b)U = C(b)V . CX(a,b) . C(b)V^dagger . CX(a,b) . C(a)V with V^2 = U.
+ * Applies the single-qubit gate with matrix m on `target`, controlled by two or more (positive) `controls`, using
+ * QolDDer's native multi-controlled gates:
+ *   - X, Y and Z become mcx, mcy and mcz;
+ *   - a diagonal matrix diag(a, b) becomes mcp(controls, arg a) . mcp(controls + target, arg b - arg a);
+ *   - any other matrix uses C^k(m) = mcp(controls, alpha) . A . C^k(X) . B . C^k(X) . C, with the ZYZ decomposition
+ *     m = e^{i alpha} RZ(beta) RY(gamma) RZ(delta), A = RZ(beta) RY(gamma/2), B = RY(-gamma/2) RZ(-(delta+beta)/2)
+ *     and C = RZ((delta-beta)/2), so that A B C = I and A X B X C = RZ(beta) RY(gamma) RZ(delta) (Barenco et al.,
+ *     1995, Lemma 5.1); A, B and C are uncontrolled.
 */
-static void apply_two_controlled(Diagram* diagram, LIMDDEdge* state, qc::OpType type, size_t a, size_t b, size_t target, const vector<dd::fp>& parameter) {
-    if (type == qc::I) { return; }
-    if (type == qc::X) { apply_toffoli(diagram, state, a, b, target); return; }
-    GateMatrix v = square_root(single_qubit_matrix(type, parameter));
-    apply_controlled_matrix(diagram, state, b, target, v);
-    edge_apply_cnot(diagram, state, a, b);
-    apply_controlled_matrix(diagram, state, b, target, dagger(v));
-    edge_apply_cnot(diagram, state, a, b);
-    apply_controlled_matrix(diagram, state, a, target, v);
+static void apply_multi_controlled(Diagram* diagram, LIMDDEdge* state, qc::OpType type, const vector<size_t>& controls, size_t target, const vector<dd::fp>& parameter) {
+    switch (type) {
+        case qc::I: return;
+        case qc::X: edge_apply_mcx(diagram, state, controls.data(), controls.size(), target); return;
+        case qc::Y: edge_apply_mcy(diagram, state, controls.data(), controls.size(), target); return;
+        default: break;
+    }
+    vector<size_t> all_qubits = controls;
+    all_qubits.push_back(target);
+    if (type == qc::Z) { edge_apply_mcz(diagram, state, all_qubits.data(), all_qubits.size()); return; }
+
+    GateMatrix m = single_qubit_matrix(type, parameter);
+    if (abs(m[1]) < MATRIX_TOLERANCE && abs(m[2]) < MATRIX_TOLERANCE) {
+        double phase_0 = arg(m[0]), phase_1 = arg(m[3]) - arg(m[0]);
+        if (abs(phase_0) > MATRIX_TOLERANCE) { edge_apply_mcp(diagram, state, controls.data(), controls.size(), phase_0); }
+        if (abs(phase_1) > MATRIX_TOLERANCE) { edge_apply_mcp(diagram, state, all_qubits.data(), all_qubits.size(), phase_1); }
+        return;
+    }
+    double alpha, beta, gamma, delta;
+    zyz_angles(m, alpha, beta, gamma, delta);
+    edge_apply_rz(diagram, state, target, (delta - beta) / 2);                     // C
+    edge_apply_mcx(diagram, state, controls.data(), controls.size(), target);
+    edge_apply_rz(diagram, state, target, -(delta + beta) / 2);                    // B
+    edge_apply_ps_ry(diagram, state, target, -gamma / 2);
+    edge_apply_mcx(diagram, state, controls.data(), controls.size(), target);
+    edge_apply_ps_ry(diagram, state, target, gamma / 2);                           // A
+    edge_apply_rz(diagram, state, target, beta);
+    if (abs(alpha) > MATRIX_TOLERANCE) { edge_apply_mcp(diagram, state, controls.data(), controls.size(), alpha); }
 }
 /* Applies a gate whose controls are all positive */
 static void apply_positive_controlled(Diagram* diagram, LIMDDEdge* state, qc::OpType type, const vector<size_t>& controls, const vector<size_t>& targets, const vector<dd::fp>& parameter) {
@@ -195,23 +208,14 @@ static void apply_positive_controlled(Diagram* diagram, LIMDDEdge* state, qc::Op
             case qc::SWAP: edge_apply_swap(diagram, state, targets[0], targets[1]); return;
             case qc::RZZ: edge_apply_rzz(diagram, state, targets[0], targets[1], parameter[0]); return;
             case qc::RXX: edge_apply_composed_rxx(diagram, state, targets[0], targets[1], parameter[0]); return;
-            case qc::RYY: // RYY = W^dagger RZZ W with W = H Sdg on both qubits, as W^dagger Z W = S X Sdg = Y
-                // (QolDDer's edge_apply_composed_ryy applies S and H in the other order, which gives RXX instead)
-                for (size_t q : targets) { edge_apply_sdg(diagram, state, q); edge_apply_h(diagram, state, q); }
-                edge_apply_rzz(diagram, state, targets[0], targets[1], parameter[0]);
-                for (size_t q : targets) { edge_apply_h(diagram, state, q); edge_apply_s(diagram, state, q); }
-                return;
+            case qc::RYY: edge_apply_composed_ryy(diagram, state, targets[0], targets[1], parameter[0]); return;
             default: throw logic_error("LIMDDSubspace: the two-qubit gate '" + gate_name(type) + "' is not supported");
         }
     }
     switch (controls.size()) {
         case 0: apply_single_qubit(diagram, state, type, targets[0], parameter); return;
         case 1: apply_controlled(diagram, state, type, controls[0], targets[0], parameter); return;
-        case 2: apply_two_controlled(diagram, state, type, controls[0], controls[1], targets[0], parameter); return;
-        default:
-            // TODO: apply this gate once QolDDer offers multi-controlled gates
-            throw logic_error("LIMDDSubspace: the gate '" + gate_name(type) + "' with " + to_string(controls.size()) +
-                              " controls is not supported (QolDDer has no multi-controlled gates yet)");
+        default: apply_multi_controlled(diagram, state, type, controls, targets[0], parameter); return;
     }
 }
 /* Applies one operation of a circuit to `state`, in place */

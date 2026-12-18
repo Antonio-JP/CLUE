@@ -4,4 +4,4 @@
 [submodule "cpp/clue/extern/qoldder"]
 	path = cpp/clue/extern/qoldder
 	url = https://gitlab.tudelft.nl/ardeq-group/qoldder.git
-	branch = scalarstorage-max-norm-fix
+	branch = native-multi-qubit-gates

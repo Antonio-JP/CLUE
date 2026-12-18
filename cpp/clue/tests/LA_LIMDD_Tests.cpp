@@ -229,7 +229,7 @@ static bool is_refused(qc::QuantumComputation& circuit) {
 
 /* Every supported gate, with every kind of control, has the same effect as in mqt-core */
 static void test_gates() {
-    const luint n = 4;
+    const luint n = 5;
     using Gate = function<void(qc::QuantumComputation&, const qc::Controls&, qc::Qubit)>;
     const vector<pair<string, Gate>> gates = {
         {"I", [](auto& c, const auto& k, auto t) { c.mci(k, t); }},
@@ -261,6 +261,11 @@ static void test_gates() {
         {" controlled by qubits 0 and 3", {{0}, {3}}, 1}, // Target between the controls
         {" controlled by qubits 2 and 3", {{2}, {3}}, 0},
         {" controlled by qubit 0 and negatively by qubit 1", {{0}, {1, NEG}}, 3},
+        {" controlled by qubits 0, 2 and 4", {{0}, {2}, {4}}, 3},
+        {" controlled by qubits 1, 2 and 3", {{1}, {2}, {3}}, 0}, // Target below all controls
+        {" controlled by qubits 0, 1 and 2", {{0}, {1}, {2}}, 4}, // Target above all controls
+        {" controlled by qubits 0, 1, 3 and 4", {{0}, {1}, {3}, {4}}, 2},
+        {" controlled by qubits 4 and 1 and negatively by qubits 0 and 3", {{4}, {1}, {0, NEG}, {3, NEG}}, 2},
     };
     for (const auto& [gate_name, gate] : gates) {
         for (const auto& [controls_name, controls, target] : control_sets) {
@@ -277,6 +282,8 @@ static void test_gates() {
         {"SWAP of adjacent qubits", [](auto& c) { c.swap(2, 1); }},
         {"a controlled SWAP", [](auto& c) { c.cswap(3, 0, 1); }},
         {"a negatively controlled SWAP", [](auto& c) { c.cswap({0, qc::Control::Type::Neg}, 1, 3); }},
+        {"a SWAP with three controls", [](auto& c) { c.mcswap({{0}, {4}, {2, qc::Control::Type::Neg}}, 1, 3); }},
+        {"RYY of adjacent qubits", [](auto& c) { c.ryy(-1.1, 0, 1); }},
         {"RZZ", [](auto& c) { c.rzz(0.37, 1, 3); }},
         {"RXX", [](auto& c) { c.rxx(0.37, 0, 2); }},
         {"RYY", [](auto& c) { c.ryy(0.37, 3, 1); }},
@@ -298,9 +305,9 @@ static void test_gates() {
 
 /* Operations that cannot be translated are refused */
 static void test_refused_operations() {
-    qc::QuantumComputation three_controls(4);
-    three_controls.mcx({{0}, {1}, {2}}, 3);
-    check(is_refused(three_controls), "a gate with three controls is refused");
+    qc::QuantumComputation controlled_rzz(4);
+    controlled_rzz.crzz(0.37, 0, 1, 3);
+    check(is_refused(controlled_rzz), "a controlled two-qubit rotation is refused");
 
     qc::QuantumComputation measurement(4, 1);
     measurement.measure(0, 0);
